@@ -22,40 +22,19 @@ render() {
             else sub("^XF86"; "") end;
         def action:
             if .has_description then .description
-            elif .dispatcher == "exec" then
-                (if   (.arg | test("hyprshutdown"))            then "exit / shutdown"
-                 elif (.arg | test("set-volume.*%\\+"))       then "volume up"
-                 elif (.arg | test("set-volume.*%-"))         then "volume down"
-                 elif (.arg | test("set-mute.*SINK"))         then "mute"
-                 elif (.arg | test("set-mute.*SOURCE"))       then "mic mute"
-                 elif (.arg | test("brightnessctl.*\\+"))     then "brightness up"
-                 elif (.arg | test("brightnessctl.*-$"))      then "brightness down"
-                 elif (.arg | test("^playerctl "))            then "media: " + (.arg | sub("^playerctl "; ""))
-                 else .arg | if length > 44 then .[:43] + "…" else . end end)
-            elif .dispatcher == "killactive"             then "close window"
-            elif .dispatcher == "togglefloating"         then "toggle floating"
-            elif .dispatcher == "pseudo"                 then "pseudo-tile"
-            elif .dispatcher == "layoutmsg"              then "layout: " + .arg
-            elif .dispatcher == "movefocus"              then "move focus"
-            elif .dispatcher == "workspace"              then "workspace " + .arg
-            elif .dispatcher == "movetoworkspace"        then "move window to workspace " + .arg
-            elif .dispatcher == "togglespecialworkspace" then "toggle scratchpad " + .arg
-            elif .dispatcher == "mouse"                  then (.arg | sub("window$"; " window"))
             else .dispatcher + " " + .arg end;
 
         # Collapse runs like Super+1..0 → workspace 1..10 and the four
         # movefocus arrows into one row each.
-        [ .[] | select(.submap == "") ]
-        | group_by([.modmask, .dispatcher, (.arg | test("^[0-9]+$"))])
+        [ .[] | select(.submap == "") | . + { act: action }
+          | . + { run: (.act | sub(" ([0-9]+|left|right|up|down)$"; "")) } ]
+        | group_by([.modmask, .run])
         | map(
-            if length > 2 and (.[0].dispatcher | IN("workspace","movetoworkspace"))
-               and (.[0].arg | test("^[0-9]+$")) then
-                { mods: modnames(.[0].modmask),
-                  key: "1…0",
-                  act: (.[0] | .arg = "1–10" | action) }
-            elif length == 4 and .[0].dispatcher == "movefocus" then
-                { mods: modnames(.[0].modmask), key: "←↑↓→", act: "move focus" }
-            else .[] | { mods: modnames(.modmask), key: (.key | keyname), act: action } end)
+            if length == 10 and all(.[]; .act | test(" [0-9]+$")) then
+                [{ mods: modnames(.[0].modmask), key: "1…0", act: (.[0].run + " 1–10") }]
+            elif length == 4 and .[0].run == "move focus" then
+                [{ mods: modnames(.[0].modmask), key: "←↑↓→", act: "move focus" }]
+            else map({ mods: modnames(.modmask), key: (.key | keyname), act }) end)
         | flatten
         # Modifier binds first, bare media keys last.
         | sort_by(if (.mods | length) == 0 then 1 else 0 end)
@@ -79,7 +58,7 @@ fi
 # Toggle: close the overlay if it is already open.
 addr=$(hyprctl clients -j | jq -r --arg c "$CLASS" '.[] | select(.class == $c) | .address' | head -1)
 if [[ -n "$addr" ]]; then
-    hyprctl dispatch closewindow "address:$addr" >/dev/null
+    hyprctl dispatch "hl.dsp.window.close({ window = 'address:$addr' })" >/dev/null
     exit 0
 fi
 

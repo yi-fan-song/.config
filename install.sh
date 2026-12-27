@@ -66,7 +66,9 @@ symlink() {
 }
 
 echo "Creating symlinks..."
-symlink "$REPO_DIR/hypr/hyprland.conf" "$HOME/.config/hypr/hyprland.conf"
+symlink "$REPO_DIR/hypr/hyprland.lua" "$HOME/.config/hypr/hyprland.lua"
+# Hyprland 0.57 dropped the hyprlang format; clear the link older installs made.
+[[ -L "$HOME/.config/hypr/hyprland.conf" ]] && rm "$HOME/.config/hypr/hyprland.conf"
 symlink "$REPO_DIR/hypr/scripts/keybinds.sh" "$HOME/.config/hypr/scripts/keybinds.sh"
 
 # ── Claude Code ──────────────────────────────────────────────────────────────
